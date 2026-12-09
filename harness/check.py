@@ -196,7 +196,7 @@ def h5_e2e() -> None:
 
 def h6_audit() -> None:
     out = subprocess.run(
-        ["bash", "scripts/audit_local.sh", "8182", str(ROOT / "reports" / "d17")],
+        ["bash", "scripts/audit_local.sh", "8186", str(ROOT / "reports" / "d17")],
         cwd=ROOT, capture_output=True, text=True, timeout=600,
         env={**__import__("os").environ, "LD_LIBRARY_PATH": "/workspace/pwlibs:" + __import__("os").environ.get("LD_LIBRARY_PATH", "")},
     )
