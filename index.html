@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Captioncheck — 자막은, 읽히는 속도로</title>
+<meta name="description" content="SRT·VTT 자막을 붙여넣으면 초당 글자수, 한 줄 길이, 표시 시간, 겹침, 줄 균형을 자막 번호와 함께 짚고 고친 자막을 만듭니다. 자막은 브라우저를 떠나지 않습니다.">
+<link rel="canonical" href="https://changgi.github.io/captioncheck/">
+<meta name="theme-color" content="#f5f2e9">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Captioncheck">
+<meta property="og:title" content="자막은, 읽히는 속도로">
+<meta property="og:description" content="초당 글자수·줄 길이·표시 시간·겹침을 자막 번호와 함께 짚고 고친 SRT를 만듭니다. 자막은 전송되지 않습니다.">
+<meta property="og:url" content="https://changgi.github.io/captioncheck/">
+<meta property="og:image" content="https://changgi.github.io/captioncheck/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Captioncheck 화면 — 자막 리듬 띠와 규격 점수">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Captioncheck — 자막은, 읽히는 속도로">
+<meta name="twitter:description" content="읽히지 않는 자막을 번호와 함께 찾아 고친 SRT로 돌려줍니다. 브라우저 안에서만.">
+<meta name="twitter:image" content="https://changgi.github.io/captioncheck/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/app.css" as="style">
+<link rel="stylesheet" href="assets/app.css">
+<script src="i18n.js" data-base="ko" data-slot=".topbar__inner" data-ink="dark" defer></script>
+<style>
+  :focus-visible { outline: 2px solid #a13f26; outline-offset: 2px; }
+  a, button, input, select, textarea, summary, [role="button"] { touch-action: manipulation; }
+  html { overflow-x: clip; }
+</style>
+<script id="lang-boot">
+/* 언어를 첫 페인트 전에 정한다 — ?lang → localStorage → 시간대·브라우저 언어. */
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('lang');
+    var s = null;
+    try { s = localStorage.getItem('i18n-lang'); } catch (e) {}
+    var l = (p === 'en' || p === 'ko') ? p : (s === 'en' || s === 'ko') ? s :
+      ((Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Seoul' ||
+        String(navigator.language || '').toLowerCase().indexOf('ko') === 0) ? 'ko' : 'en');
+    document.documentElement.lang = l;
+    document.documentElement.setAttribute('data-lang', l);
+    document.documentElement.setAttribute('data-i18n-source', (p === 'en' || p === 'ko') ? 'url' : (s ? 'stored' : 'auto'));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#input">자막 넣기로 바로 가기</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="brand" href="./" aria-label="Captioncheck 홈">
+      <span class="brand__mark" aria-hidden="true">CC</span>
+      <span class="brand__name"><b>Captioncheck</b><span>자막 규격 점검</span></span>
+    </a>
+    <nav class="topnav" aria-label="주요 섹션">
+      <a href="#input">자막</a>
+      <a href="#scorecard">점수</a>
+      <a href="#rhythm">리듬</a>
+      <a href="#cues">목록</a>
+      <a href="#fixes">할 일</a>
+      <a href="#report">보고서</a>
+      <a href="#method">규칙</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div>
+      <p class="eyebrow">Subtitles, timed to be read</p>
+      <h1 id="hero-title">자막은,<br>읽히는 속도로</h1>
+      <p class="lede">SRT나 VTT를 그대로 넣으면 초당 글자수가 너무 높은 자막, 한 줄이 넘치는 자막, 0.4초 만에 지나가는 자막, 다음 자막을 침범한 자막, 두 줄의 균형이 무너진 자막을 찾습니다. 자막 번호와 함께 남기고, 규격에 맞춘 사본을 만들어 줍니다.</p>
+      <div class="cta-row">
+        <button class="btn" id="sample-busy" type="button">바로 점검하기</button>
+        <a class="btn ghost" href="#input">내 자막 넣기</a>
+        <a class="btn ghost" href="#method">판정 규칙</a>
+      </div>
+      <ul class="proof">
+        <li><b>8</b><span>축</span></li>
+        <li><b>100</b><span>점 만점</span></li>
+        <li><b>0</b><span>전송</span></li>
+        <li><b>0</b><span>설치</span></li>
+      </ul>
+    </div>
+
+    <div class="specimen" aria-label="표본 자막 점검 요약">
+      <div class="specimen__head">
+        <b>표본 · 한빛시 기록원 소개 영상</b>
+        <span>자막 14개 · 발견 19</span>
+      </div>
+      <div class="specimen__body">
+        <div class="specimen__best">
+          <span class="grade">F</span>
+          <span class="specimen__num">29.2</span>
+          <span class="specimen__unit">/ 100<br>고칠 자막 4개</span>
+        </div>
+        <ul class="axis-mini" aria-label="여덟 축">
+          <li data-on="0"><i></i>속도</li>
+          <li data-on="0"><i></i>줄길이</li>
+          <li data-on="0"><i></i>줄수</li>
+          <li data-on="0"><i></i>시간</li>
+          <li data-on="1"><i></i>겹침</li>
+          <li data-on="0"><i></i>틈</li>
+          <li data-on="1"><i></i>균형</li>
+          <li data-on="0"><i></i>문장</li>
+        </ul>
+        <table class="mini">
+          <thead><tr><th>확인할 자리</th><th>값</th></tr></thead>
+          <tbody>
+            <tr><td>가장 빠른 자막</td><td>27.5</td></tr>
+            <tr><td>가장 짧은 표시</td><td>0.4초</td></tr>
+            <tr><td>겹친 자막</td><td>1곳</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="specimen__foot"><span>자막 <b>14</b></span><span>길이 <b>33초</b></span><span>실패 <b>4</b></span></div>
+    </div>
+  </div>
+</section>
+
+<section id="input" class="sec" aria-labelledby="input-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">01 — 자막</p>
+      <h2 id="input-title">자막을 그대로 넣으세요</h2>
+      <p class="sec__lede">SRT와 WebVTT를 모두 읽습니다. 번호 줄이 없어도 시간 줄만 있으면 됩니다. 붙여넣은 자막은 저장되지도 전송되지도 않습니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>자막 파일</h3>
+        <span class="panel__note" id="input-status">—</span>
+      </div>
+      <div class="toolbar">
+        <label class="file"><input type="file" id="file-input" accept=".srt,.vtt,text/plain"><span>자막 파일 고르기</span></label>
+        <button class="btn small ghost" id="sample-busy-2" type="button">표본 — 손볼 자막</button>
+        <button class="btn small ghost" id="sample-clean" type="button">표본 — 정리된 자막</button>
+        <div class="toolbar__right">
+          <button class="btn small" id="run-btn" type="button">점검하기</button>
+          <button class="btn small ghost" id="clear-btn" type="button">비우기</button>
+        </div>
+      </div>
+      <label class="visually-hidden" for="sub-text">자막</label>
+      <textarea id="sub-text" cols="120" rows="16" spellcheck="false" placeholder="00:00:01,000 --> 00:00:03,000"></textarea>
+      <p class="hint" id="input-hint">시간은 시:분:초,밀리초 또는 분:초.밀리초로 읽습니다. 지금 화면 언어의 기준(한국어 8자/초·20자/줄, English 15자/초·42자/줄)으로 판정합니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="scorecard" class="sec sec--alt" aria-labelledby="score-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">02 — 점수</p>
+      <h2 id="score-title">무엇을 먼저 고칠까</h2>
+      <p class="sec__lede">점수는 여덟 축의 합입니다. 점수와 별도로, 이 도구가 판정하지 못한 것(발화와의 일치, 번역의 정확성, 낭독 속도)을 항상 함께 적습니다.</p>
+    </div>
+
+    <div class="score-grid">
+      <div class="panel score-panel">
+        <div class="panel__head"><h3>규격 점수</h3><span class="panel__note" id="score-note">—</span></div>
+        <div class="score-big">
+          <span class="grade grade--lg" id="grade">—</span>
+          <span class="score-num" id="score">—</span>
+          <span class="score-unit">/ 100</span>
+        </div>
+        <div class="gate" id="gate">—</div>
+        <ul class="counts">
+          <li><b id="c-high">0</b><span>높음</span></li>
+          <li><b id="c-med">0</b><span>보통</span></li>
+          <li><b id="c-low">0</b><span>낮음</span></li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head"><h3>여덟 축</h3><span class="panel__note" id="axes-note">—</span></div>
+        <div class="axes" id="axis-bars"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>발견한 것</h3>
+        <div class="segmented" role="group" aria-label="심각도 필터">
+          <button class="seg" data-sev="all" aria-pressed="true" type="button">전체</button>
+          <button class="seg" data-sev="high" aria-pressed="false" type="button">높음</button>
+          <button class="seg" data-sev="med" aria-pressed="false" type="button">보통</button>
+          <button class="seg" data-sev="low" aria-pressed="false" type="button">낮음</button>
+        </div>
+      </div>
+      <ul class="findings" id="findings" aria-live="polite"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="rhythm" class="sec" aria-labelledby="rhythm-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">03 — 리듬</p>
+      <h2 id="rhythm-title">자막이 지나가는 리듬</h2>
+      <p class="sec__lede">가로축은 영상 길이입니다. 막대 하나가 자막 하나이고, 색은 읽기 속도입니다. 회색 틈이 거의 없이 붙어 있으면 숨 쉴 자리가 없는 자막입니다.</p>
+    </div>
+    <div class="panel">
+      <div class="panel__head"><h3>자막 띠</h3><span class="panel__note" id="rhythm-note">—</span></div>
+      <div class="ruler" id="rhythm-body" aria-live="polite"></div>
+      <ul class="vs-legend">
+        <li data-k="ok"><i></i>여유</li>
+        <li data-k="check"><i></i>확인</li>
+        <li data-k="fail"><i></i>고칠 것</li>
+      </ul>
+      <ul class="vc-kpis">
+        <li><b id="k-cues">0</b><span>자막</span></li>
+        <li><b id="k-dur">0</b><span>초</span></li>
+        <li><b id="k-max">0</b><span>최대 CPS</span></li>
+        <li><b id="k-over">0</b><span>겹침</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="cues" class="sec sec--alt" aria-labelledby="cues-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">04 — 목록</p>
+      <h2 id="cues-title">자막마다 남은 판정</h2>
+      <p class="sec__lede">초당 글자수는 공백을 뺀 글자 수를 표시 시간으로 나눈 값입니다. 같은 말도 화면에 머무는 시간이 짧으면 읽히지 않습니다.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="grid" id="cue-table">
+        <thead><tr><th>번호</th><th>시작</th><th>끝</th><th>초</th><th>글자</th><th>CPS</th><th>줄</th><th>판정</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="fixes" class="sec" aria-labelledby="fixes-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">05 — 할 일</p>
+      <h2 id="fixes-title">오늘 고칠 세 가지</h2>
+      <p class="sec__lede">점수를 가장 많이 잃은 축부터 정합니다. 고치는 순서는 언제나 같습니다 — 시간을 늘릴 수 있으면 늘리고, 안 되면 말을 줄입니다.</p>
+    </div>
+    <div class="fixes" id="fix-cards"></div>
+    <div class="panel">
+      <div class="panel__head"><h3>남은 확인 목록</h3><span class="panel__note" id="fix-note">—</span></div>
+      <ol class="report" id="fix-list"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="report" class="sec sec--alt" aria-labelledby="report-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">06 — 보고서</p>
+      <h2 id="report-title">숫자에 조건을 붙여</h2>
+      <p class="sec__lede">문장마다 그 숫자가 나온 조건(자막 수·언어 기준·판정 규칙)을 함께 적습니다. 고친 자막은 원본을 덮어쓰지 않는 별도 파일로 내려받습니다.</p>
+    </div>
+    <div class="panel">
+      <ol class="report" id="report-body"></ol>
+      <div class="toolbar">
+        <button class="btn small ghost" id="copy-report" type="button">문장 복사</button>
+        <button class="btn small ghost" id="export-md" type="button">Markdown 저장</button>
+        <button class="btn small ghost" id="export-csv" type="button">CSV 저장</button>
+        <button class="btn small ghost" id="export-srt" type="button">고친 자막 내려받기</button>
+        <button class="btn small ghost" id="print-report" type="button">인쇄 · PDF</button>
+      </div>
+      <p class="hint" id="report-status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section id="method" class="sec" aria-labelledby="method-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">07 — 규칙</p>
+      <h2 id="method-title">무엇을 세고, 무엇은 세지 않는가</h2>
+    </div>
+
+    <div class="method">
+      <div class="mcard">
+        <span class="mnum">RULE 1</span>
+        <h3>읽는 시간만 봄</h3>
+        <p>초당 글자수(한국어 8·영어 15), 한 줄 길이(20자·42자), 줄 수(2줄), 표시 시간(0.8초~7초), 자막 사이 틈(0.08초), 두 줄 균형(35%), 겹침·역순, 빈 자막·태그·겹낱자·말줄임을 셉니다. 발화와 자막이 맞는지, 번역이 정확한지, 성우가 그 속도로 읽는지는 판정하지 않습니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 2</span>
+        <h3>기준값은 이 도구의 것</h3>
+        <p>8자/초·20자/줄 같은 값은 방송·영상 납품에서 흔히 쓰는 실무 기준을 이 도구가 정한 값입니다. 방송사·플랫폼·OTT의 납품 규격이 다르면 그 기준이 우선합니다. 이 도구는 규격 심사를 대신하지 않습니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 3</span>
+        <h3>원본은 그대로</h3>
+        <p>고친 자막은 화면 안에서만 만들어 별도 파일로 내려받습니다. 붙여넣은 자막은 저장·전송하지 않으며, 표본은 가상 기관의 합성 대본입니다. 원본 파일을 덮어쓰지 않습니다.</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d3b34" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      <p>고친 자막은 긴 줄을 나누고, 1초보다 짧은 자막을 늘리고, 겹친 끝을 당기고, 빈 자막을 뺍니다. 말을 줄이거나 번역을 고치는 일은 사람이 합니다. 표본은 합성이며, 붙여넣은 자막은 전송되지 않습니다.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <strong>Captioncheck</strong>
+        <p>자막의 읽기 속도·줄 길이·표시 시간·겹침을 자막 번호와 함께 정리하고 고친 사본을 만드는 정적 페이지입니다. 원본 자막을 고치거나 어디로 보내지 않습니다.</p>
+      </div>
+      <nav class="foot-links" aria-label="바닥글 링크">
+        <a href="https://github.com/changgi/captioncheck">GitHub 저장소</a>
+        <a href="https://github.com/changgi/captioncheck/blob/main/README.md">사용 안내</a>
+        <a href="https://github.com/changgi/captioncheck/blob/main/LICENSE">MIT 라이선스</a>
+        <a href="#method">판정 규칙</a>
+        <a href="https://changgi.archives.ai.kr/">만든 사람</a>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 송창기 · MIT License · 개인정보 처리 없음(no server)</span>
+      <span>버전 v1.0.0 · 외부 CDN 0 · 정적 페이지</span>
+    </div>
+  </div>
+</footer>
+
+<noscript>
+  <p style="padding:16px;background:#f8e7dd;color:#6f2f10">이 도구는 브라우저에서 자막을 셉니다. JavaScript를 켜 주세요.</p>
+</noscript>
+
+<script type="module" src="assets/app.js?v=20261209a"></script>
+</body>
+</html>
